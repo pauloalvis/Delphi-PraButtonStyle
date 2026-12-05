@@ -1,4 +1,4 @@
-﻿//
+//
 // Delphi PraButtonStyle
 //
 // Copyright (c) 2020-2020 Paulo Roberto Alves
@@ -36,6 +36,7 @@ interface
 uses
   Vcl.Graphics,
   Vcl.buttons,
+  Vcl.GraphUtil,
   System.SysUtils,
   System.Classes,
   System.UITypes,
@@ -43,7 +44,8 @@ uses
   Winapi.Messages,
   Winapi.Windows,
   System.Math,
-  PraInterfaces;
+  PraInterfaces,
+  Winapi.UxTheme;
 
 type
   TPraAlignment = (paLeftJustify, paCenter);
@@ -119,6 +121,7 @@ type
     FSpacing: SmallInt;
 
     FClickOnEnter: Boolean;
+    FClickOnSpace: Boolean;
     FAlignment: TPraAlignment;
 
     FShape: TPraButtonStyleType;
@@ -133,6 +136,11 @@ type
     FImageIndexPicture: Integer;
     FImageIndexPictureFocused: Integer;
     FImageIndexPictureDisabled: Integer;
+
+    FKeyTip: string;
+    FKeyTipVisible: Boolean;
+    procedure SetKeyTip(const Value: string);
+    procedure SetKeyTipVisible(const Value: Boolean);
 
     procedure SetPen(Value: TPen);
     procedure SetPenDown(const Value: TPen);
@@ -157,6 +165,7 @@ type
     function IsSpacing: Boolean;
     function IsShowCaption: Boolean;
     function IsClickOnEnter: Boolean;
+    function IsClickOnSpace: Boolean;
     function IsStoredAlignment: Boolean;
     function IsPictureMarginLeft: Boolean;
 
@@ -178,6 +187,7 @@ type
 
     procedure DestroyFocusControl;
     procedure SetClickOnEnter(const Value: Boolean);
+    procedure SetClickOnSpace(const Value: Boolean);
     procedure CreateFocusControl(AOwner: TComponent; AParent: TWinControl);
     procedure WMEraseBkgnd(var Message: TWMEraseBkGnd); message WM_ERASEBKGND;
     procedure DoMouseDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
@@ -259,7 +269,7 @@ type
     procedure SetParent(AParent: TWinControl); override;
     procedure DoKeyDown(var Key: Word; Shift: TShiftState);
     procedure CMEnter(var Message: TCMEnter); message CM_ENTER;
-    procedure ChangeScale(M, D: Integer; isDpiChange: Boolean); override;
+//    procedure ChangeScale(M, D: Integer; isDpiChange: Boolean); override;
     procedure CMMouseEnter(var Message: TNotifyEvent); message CM_MOUSEENTER;
     procedure CMMouseLeave(var Message: TNotifyEvent); message CM_MOUSELEAVE;
     procedure Notification(AComponent: TComponent; Operation: TOperation); override;
@@ -332,6 +342,7 @@ type
     property Spacing: SmallInt read FSpacing write SetSpacing stored IsSpacing default 3;
     property ShowCaption: Boolean read FShowCaption write SetShowCaption stored IsShowCaption default true;
     property ClickOnEnter: Boolean read FClickOnEnter write SetClickOnEnter stored IsClickOnEnter default true;
+    property ClickOnSpace: Boolean read FClickOnSpace write SetClickOnSpace stored IsClickOnSpace default true;
     property Alignment: TPraAlignment read FAlignment write SetAlignment stored IsStoredAlignment default paCenter;
     property PictureCenter: Boolean read FPictureCenter write SetPictureCenter stored isPictureCenter default false;
     property PictureMarginLeft: SmallInt read FPictureMarginLeft write SetPictureMarginLeft stored IsPictureMarginLeft default 3;
@@ -347,6 +358,9 @@ type
     property ImageIndexPicture: Integer read FImageIndexPicture write SetImageIndexPicture stored IsImageIndexPicture default -1;
     property ImageIndexPictureFocused: Integer read FImageIndexPictureFocused write SetImageIndexPictureFocused stored IsImageIndexPictureFocused default -1;
     property ImageIndexPictureDisabled: Integer read FImageIndexPictureDisabled write SetImageIndexPictureDisabled stored IsImageIndexPictureDisabled default -1;
+
+    property KeyTip: string read FKeyTip write SetKeyTip;
+    property KeyTipVisible: Boolean read FKeyTipVisible write SetKeyTipVisible default False;
 
     property AboutInfo: String Read FAboutInfo Write FAboutInfo Stored false;
   end;
@@ -415,24 +429,24 @@ begin
     inherited Assign(Source);
 end;
 
-procedure TPraButtonStyle.ChangeScale(M, D: Integer; isDpiChange: Boolean);
-var
-  Flags: TScalingFlags;
-begin
-  FPen.Width := MulDiv(FPen.Width, M, D);
-  // Scaling of other Fonts as current Font
-  if csLoading in ComponentState then
-    Flags := ScalingFlags
-  else
-    Flags := DefaultScalingFlags;
-  if not ParentFont and (sfFont in Flags) then
-  begin
-    FFontDown.Height := MulDiv(FFontDown.Height, M, D);
-    FFontFocused.Height := MulDiv(FFontFocused.Height, M, D);
-    FFontDisabled.Height := MulDiv(FFontDisabled.Height, M, D);
-  end;
-  inherited;
-end;
+//procedure TPraButtonStyle.ChangeScale(M, D: Integer; isDpiChange: Boolean);
+//var
+//  Flags: TScalingFlags;
+//begin
+//  FPen.Width := MulDiv(FPen.Width, M, D);
+//  // Scaling of other Fonts as current Font
+//  if csLoading in ComponentState then
+//    Flags := ScalingFlags
+//  else
+//    Flags := DefaultScalingFlags;
+//  if not ParentFont and (sfFont in Flags) then
+//  begin
+//    FFontDown.Height := MulDiv(FFontDown.Height, M, D);
+//    FFontFocused.Height := MulDiv(FFontFocused.Height, M, D);
+//    FFontDisabled.Height := MulDiv(FFontDisabled.Height, M, D);
+//  end;
+//  inherited;
+//end;
 
 procedure TPraButtonStyle.Click;
 begin
@@ -548,6 +562,7 @@ begin
   FShowCaption := true;
 
   FClickOnEnter := true;
+  FClickOnSpace := true;
 
   TabStop := false;
 
@@ -605,21 +620,17 @@ end;
 procedure TPraButtonStyle.CreateButtonDanger;
 begin
   LoadingTemplateDanger;
-  if not (csReading in ComponentState) then
-  begin
-    Height := FPraButtonStyleTemplate.GetSizeHeight;
-    Width  := FPraButtonStyleTemplate.GetSizeWidth;
-  end;
+
+  Height := FPraButtonStyleTemplate.GetSizeHeight;
+  Width := FPraButtonStyleTemplate.GetSizeWidth;
 end;
 
 procedure TPraButtonStyle.CreateButtonDark;
 begin
   LoadingTemplateDark;
-  if not (csReading in ComponentState) then
-  begin
-    Height := FPraButtonStyleTemplate.GetSizeHeight;
-    Width  := FPraButtonStyleTemplate.GetSizeWidth;
-  end;
+
+  Height := FPraButtonStyleTemplate.GetSizeHeight;
+  Width := FPraButtonStyleTemplate.GetSizeWidth;
 end;
 
 procedure TPraButtonStyle.CreateButtonDefault;
@@ -715,11 +726,9 @@ end;
 procedure TPraButtonStyle.CreateButtonInfo;
 begin
   LoadingTemplateInfo;
-  if not (csReading in ComponentState) then
-  begin
-    Height := FPraButtonStyleTemplate.GetSizeHeight;
-    Width  := FPraButtonStyleTemplate.GetSizeWidth;
-  end;
+
+  Height := FPraButtonStyleTemplate.GetSizeHeight;
+  Width := FPraButtonStyleTemplate.GetSizeWidth;
 end;
 
 procedure TPraButtonStyle.CreateButtonInsert;
@@ -737,11 +746,9 @@ end;
 procedure TPraButtonStyle.CreateButtonLight;
 begin
   LoadingTemplateLight;
-  if not (csReading in ComponentState) then
-  begin
-    Height := FPraButtonStyleTemplate.GetSizeHeight;
-    Width  := FPraButtonStyleTemplate.GetSizeWidth;
-  end;
+
+  Height := FPraButtonStyleTemplate.GetSizeHeight;
+  Width := FPraButtonStyleTemplate.GetSizeWidth;
 end;
 
 procedure TPraButtonStyle.CreateButtonMenu;
@@ -759,11 +766,9 @@ end;
 procedure TPraButtonStyle.CreateButtonPrimary;
 begin
   LoadingTemplatePrimary;
-  if not (csReading in ComponentState) then
-  begin
-    Height := FPraButtonStyleTemplate.GetSizeHeight;
-    Width  := FPraButtonStyleTemplate.GetSizeWidth;
-  end;
+
+  Height := FPraButtonStyleTemplate.GetSizeHeight;
+  Width := FPraButtonStyleTemplate.GetSizeWidth;
 end;
 
 procedure TPraButtonStyle.CreateButtonPrint;
@@ -805,31 +810,25 @@ end;
 procedure TPraButtonStyle.CreateButtonSecondary;
 begin
   LoadingTemplateSecondary;
-  if not (csReading in ComponentState) then
-  begin
-    Height := FPraButtonStyleTemplate.GetSizeHeight;
-    Width  := FPraButtonStyleTemplate.GetSizeWidth;
-  end;
+
+  Height := FPraButtonStyleTemplate.GetSizeHeight;
+  Width := FPraButtonStyleTemplate.GetSizeWidth;
 end;
 
 procedure TPraButtonStyle.CreateButtonSuccess;
 begin
   LoadingTemplateSuccess;
-  if not (csReading in ComponentState) then
-  begin
-    Height := FPraButtonStyleTemplate.GetSizeHeight;
-    Width  := FPraButtonStyleTemplate.GetSizeWidth;
-  end;
+
+  Height := FPraButtonStyleTemplate.GetSizeHeight;
+  Width := FPraButtonStyleTemplate.GetSizeWidth;
 end;
 
 procedure TPraButtonStyle.CreateButtonWarning;
 begin
   LoadingTemplateWarning;
-  if not (csReading in ComponentState) then
-  begin
-    Height := FPraButtonStyleTemplate.GetSizeHeight;
-    Width  := FPraButtonStyleTemplate.GetSizeWidth;
-  end;
+
+  Height := FPraButtonStyleTemplate.GetSizeHeight;
+  Width := FPraButtonStyleTemplate.GetSizeWidth;
 end;
 
 procedure TPraButtonStyle.CreateFocusControl(AOwner: TComponent; AParent: TWinControl);
@@ -882,7 +881,7 @@ end;
 
 procedure TPraButtonStyle.DoKeyDown(var Key: Word; Shift: TShiftState);
 begin
-  if ClickOnEnter and (Key = 13) then
+  if (ClickOnEnter and (Key = VK_RETURN)) or (ClickOnSpace and (Key = VK_SPACE)) then
   begin
     FState := bsDown;
     invalidate;
@@ -982,6 +981,11 @@ begin
   result := FClickOnEnter <> true;
 end;
 
+function TPraButtonStyle.IsClickOnSpace: Boolean;
+begin
+  result := FClickOnSpace <> true;
+end;
+
 function TPraButtonStyle.IsImageIndexPicture: Boolean;
 begin
   result := ImageIndexPicture <> -1;
@@ -1047,9 +1051,73 @@ begin
   result := TemplateStyle <> tsNone;
 end;
 
+procedure DrawAlphaText(ACanvas: TCanvas; X, Y: Integer; const AText: string);
+var
+  Bmp: Vcl.Graphics.TBitmap;
+  BF: TBlendFunction;
+  W, H, px, py: Integer;
+  Row: PRGBQuad;
+  TextCol: COLORREF;
+  R, G, B, Alpha: Byte;
+begin
+  W := ACanvas.TextWidth(AText) + 4;
+  H := ACanvas.TextHeight(AText) + 2;
+  if (W <= 0) or (H <= 0) then
+    Exit;
+
+  TextCol := ColorToRGB(ACanvas.Font.Color);
+  R := GetRValue(TextCol);
+  G := GetGValue(TextCol);
+  B := GetBValue(TextCol);
+  // Evitar negro puro (0,0,0)
+  if (R = 0) and (G = 0) and (B = 0) then
+  begin
+    R := 1; G := 1; B := 1;
+  end;
+
+  Bmp := Vcl.Graphics.TBitmap.Create;
+  try
+    Bmp.PixelFormat := pf32bit;
+    Bmp.SetSize(W, H);
+
+    // Pintamos fondo a preto puro e o texto branco para extrair a máscara de antialiasing exata
+    Bmp.Canvas.Brush.Color := clBlack;
+    Bmp.Canvas.FillRect(Rect(0, 0, W, H));
+    Bmp.Canvas.Font.Assign(ACanvas.Font);
+    Bmp.Canvas.Font.Color := clWhite;
+    Bmp.Canvas.TextOut(0, 0, AText);
+
+    // Convertemos o brilho de cada píxel num canal alfa pré-multiplicado com a cor escolhida
+    for py := 0 to H - 1 do
+    begin
+      Row := Bmp.ScanLine[py];
+      for px := 0 to W - 1 do
+      begin
+        // Utilizamos o canal verde como intensidade do glifo suavizado (0..255)
+        Alpha := Row^.rgbGreen;
+        Row^.rgbReserved := Alpha;
+        Row^.rgbRed   := (R * Alpha) div 255;
+        Row^.rgbGreen := (G * Alpha) div 255;
+        Row^.rgbBlue  := (B * Alpha) div 255;
+        Inc(Row);
+      end;
+    end;
+
+    BF.BlendOp := AC_SRC_OVER;
+    BF.BlendFlags := 0;
+    BF.SourceConstantAlpha := 255;
+    BF.AlphaFormat := AC_SRC_ALPHA;
+
+    Winapi.Windows.AlphaBlend(ACanvas.Handle, X, Y, W, H, Bmp.Canvas.Handle, 0, 0, W, H, BF);
+  finally
+    Bmp.Free;
+  end;
+end;
+
 procedure TPraButtonStyle.Paint;
 var
   ClientSize, X, Y, w, h: Integer;
+  R: TRect;
 begin
   inherited;
 
@@ -1155,7 +1223,33 @@ begin
           Y := ((ClientSize + GetPictureHeight) div 2) - 2 + Spacing;
       end;
 
-      TextOut(X, Y, Caption);
+      DrawAlphaText(Canvas, X, Y, Caption);
+
+//       TextOut(X, Y, Caption);
+
+
+      // KeyTips
+      if KeyTipVisible and (FKeyTip <> '') then
+      begin
+        R := Rect(Width - 20, 0, Width, 20);
+
+        if Enabled then
+        begin
+          GradientFillCanvas(Canvas, clWhite, RGB(200, 220, 255), R, gdVertical);
+//          Canvas..Brush.Color := clGradientInactiveCaption;
+          Canvas.Font.Color := clWindowText;
+          Canvas.Brush.Style := bsClear;
+        end
+        else
+        begin
+          Canvas.Brush.Color := cl3DLight;
+          Canvas.Font.Color := clGrayText;
+        end;
+
+        Canvas.Rectangle(R);
+
+        DrawText(Canvas.Handle, PChar(FKeyTip), -1, R, DT_CENTER or DT_VCENTER or DT_SINGLELINE);
+      end;
     end;
   end;
 end;
@@ -1206,6 +1300,15 @@ begin
   if FClickOnEnter <> Value then
   begin
     FClickOnEnter := Value;
+    invalidate;
+  end;
+end;
+
+procedure TPraButtonStyle.SetClickOnSpace(const Value: Boolean);
+begin
+  if FClickOnSpace <> Value then
+  begin
+    FClickOnSpace := Value;
     invalidate;
   end;
 end;
@@ -1474,8 +1577,7 @@ begin
 
   if Value <> bsCustom then
   begin
-    if not (csReading in ComponentState) then
-      SetSize(32, 90);
+    SetSize(32, 90);
 
     if StyleOutline then
       StyleOutlineConfig;
@@ -1710,6 +1812,21 @@ begin
   begin
     FCopyOfFont := Value;
     onChange(Value);
+  end;
+end;
+
+procedure TPraButtonStyle.SetKeyTip(const Value: string);
+begin
+  FKeyTip := Value;
+  Invalidate;
+end;
+
+procedure TPraButtonStyle.SetKeyTipVisible(const Value: Boolean);
+begin
+  if FKeyTipVisible <> Value then
+  begin
+    FKeyTipVisible := Value;
+    Invalidate;
   end;
 end;
 
